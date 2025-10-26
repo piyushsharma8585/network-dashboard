@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NOC Performance Dashboard - Malaysia</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Chart.js for the Timeseries Chart -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        /* Custom Font Setup */
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        :root {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Custom utility classes for status colors */
+        .status-Operational { @apply text-green-400; }
+        .status-Warning { @apply text-yellow-400; }
+        .status-Critical { @apply text-red-400; }
+        
+        /* Styling for the map pins */
+        .site-pin {
+            transition: transform 0.2s, stroke-width 0.2s;
+            cursor: pointer;
+            filter: drop-shadow(0 0 5px rgba(0,0,0,0.5));
+        }
+        .site-pin:hover {
+            transform: scale(1.5);
+            stroke-width: 5;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-200 min-h-screen p-4 md:p-8">
+
+    <div id="app" class="max-w-7xl mx-auto">
+        <!-- Dashboard Header -->
+        <header class="mb-8">
+            <div class="flex items-center mb-2">
+                <!-- Company Name and Mock Logo: A stylized connection icon -->
+                <svg class="w-8 h-8 mr-3 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.5 10.5L21 3m-2.25 18.75L3 13.5m.75 3.75l3.59-1.97M4.75 16.5l3.59 1.97M4.75 7.5l3.59 1.97M18.41 4.75l-3.59 1.97m2.25 1.5l-3.59 1.97M18.41 16.5l-3.59-1.97m2.25-1.5l-3.59-1.97M3 3l18 18"></path></svg>
+                <h1 class="text-xl font-bold text-gray-400">Telexx Malaysia Sdn Bhd</h1>
+            </div>
+            <h2 class="text-4xl font-extrabold text-teal-400 tracking-tight mb-2">Network Performance Operations Center (NOC)</h2>
+            <p class="text-gray-400">Real-time status, KPIs, and trend analysis with future forecast for Malaysia network sites.</p>
+        </header>
+
+        <!-- Key Performance Indicators (KPIs) - TOP ROW -->
+        <div id="kpi-container" class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+            <!-- KPI Cards will be injected here by JavaScript -->
+        </div>
+
+        <!-- Main Content (Stacked Full-Width Blocks) -->
+        <div class="space-y-6">
+
+            <!-- 1. Timeseries Chart (FULL WIDTH at the top) -->
+            <div class="bg-gray-800 p-5 rounded-xl shadow-lg border border-gray-700">
+                <h2 class="text-xl font-semibold mb-4 text-gray-100 flex items-center">
+                    <svg class="w-5 h-5 mr-2 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 3-3M6 18h12a2 2 0 002-2V8a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+                    Key Metric Trends (Last 5 Hours + 2hr Forecast)
+                </h2>
+                <div class="h-80"> <!-- Set a fixed height for the chart to maintain consistency -->
+                    <canvas id="timeseriesChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 2. Critical Site Status Map (FULL WIDTH, below the Timeseries Chart) -->
+            <div class="bg-gray-800 p-5 rounded-xl shadow-lg border border-gray-700 flex flex-col">
+                <h2 class="text-xl font-semibold mb-4 text-gray-100 flex items-center">
+                    <svg class="w-5 h-5 mr-2 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.727A8 8 0 016.343 3.273L4.93 4.686a10 10 0 0014.142 14.142l1.414 1.414a2 2 0 002.828-2.828l-1.414-1.414zM12 18h.01M12 14h.01M12 10h.01M12 6h.01"></path></svg>
+                    Critical Site Status Map (Malaysia)
+                </h2>
+                <div class="relative w-full aspect-[500/350]"> <!-- Maintain map aspect ratio -->
+                    <!-- SVG Map Container: viewBox is 0 0 500 350 to fit the Malaysia shape -->
+                    <svg id="site-map-svg" viewBox="0 0 500 350" class="w-full h-full bg-gray-900 rounded-lg border border-gray-700">
+                        <!-- Connecting Sea/Ocean Background -->
+                        <rect x="0" y="0" width="500" height="350" fill="rgba(30, 41, 59, 0.5)" style="mix-blend-mode: multiply;"/>
+                        
+                        <!-- Peninsular Malaysia (West) Landmass -->
+                        <path d="M 120 40 L 220 50 L 210 300 L 170 320 L 100 290 L 100 60 Z" fill="#2d3748" stroke="#374151" stroke-width="1.5"/>
+                        <path d="M 150 100 L 155 250" stroke="#4a5568" stroke-dasharray="3,3" stroke-width="1" opacity="0.5" /> <!-- Mock State Division -->
+                        
+                        <!-- East Malaysia (Borneo) Landmass -->
+                        <path d="M 300 50 L 450 60 L 430 150 L 300 130 Z" fill="#2d3748" stroke="#374151" stroke-width="1.5"/> <!-- Sabah/Upper Part -->
+                        <path d="M 310 180 L 420 180 L 400 300 L 310 290 Z" fill="#2d3748" stroke="#374151" stroke-width="1.5"/> <!-- Sarawak/Lower Part -->
+                        <path d="M 380 150 L 380 200" stroke="#4a5568" stroke-dasharray="3,3" stroke-width="1" opacity="0.5" /> <!-- Mock State Division -->
+
+                        <!-- Site Markers will be injected here -->
+                    </svg>
+
+                    <!-- Site Detail Popover (Tooltip) -->
+                    <div id="site-popover" class="absolute hidden p-3 rounded-lg bg-gray-700/95 shadow-xl border border-gray-600 text-sm pointer-events-none transition duration-150 z-20" style="min-width: 150px;">
+                        <p class="font-bold text-base mb-1" id="popover-name"></p>
+                        <p class="text-xs font-semibold mb-1" id="popover-status"></p>
+                        <hr class="border-gray-600 mb-1">
+                        <p class="text-xs">Lat: <span id="popover-latency"></span> ms</p>
+                        <p class="text-xs">Sig: <span id="popover-signal"></span> dBm</p>
+                        <p class="text-xs">Drops: <span id="popover-drops"></span> %</p>
+                        <p class="text-xs">Tput: <span id="popover-throughput"></span> Mbps</p>
+                    </div>
+                </div>
+                <div class="mt-4 text-center text-gray-400 text-sm">Hover over a pin on the map for site details.</div>
+            </div>
+
+            <!-- 3. General Network Recommendations (FULL WIDTH, below Map) -->
+            <div class="bg-gray-800 p-5 rounded-xl shadow-lg border border-gray-700">
+                <h2 class="text-xl font-semibold mb-4 text-gray-100 flex items-center">
+                    <svg class="w-5 h-5 mr-2 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.002 12.002 0 0012 21.018a12.002 12.002 0 008.618-17.974z"></path></svg>
+                    General Network Recommendations
+                </h2>
+                <ul id="recommendations-list" class="space-y-2 list-disc list-inside text-gray-300">
+                    <!-- Recommendations will be injected here by JavaScript -->
+                </ul>
+            </div>
+
+            <!-- 4. Predictive Alert (FULL WIDTH, at the bottom) -->
+            <div id="predictive-alert-container" class="bg-red-900/40 p-5 rounded-xl shadow-2xl border border-red-700/80">
+                <!-- Predictive Alert content will be injected here -->
+            </div>
+            
+        </div>
+    </div>
+
+    <script>
+        // Set up initial state and configuration
+        let chartInstance = null;
+        const HISTORY_HOURS = 5; // Number of historical data points
+        const PREDICTION_HOURS = 2; // Number of prediction data points
+        const PREDICTION_START_INDEX = HISTORY_HOURS + 1;
+
+        /**
+         * Simulates a critical site's status, metrics, and map coordinates (scaled 0-500 width, 0-350 height).
+         */
+        const criticalSites = [
+            // Peninsular Malaysia Sites
+            { id: 1, name: "Kuala Lumpur Core", status: "Operational", latency: 35, signal: -65, drops: 0.1, throughput: 120, x: 150, y: 180 },
+            { id: 2, name: "Johor Bahru Link", status: "Critical", latency: 180, signal: -98, drops: 7.5, throughput: 12, x: 180, y: 280 },
+            { id: 3, name: "Penang Gateway", status: "Warning", latency: 90, signal: -82, drops: 1.8, throughput: 55, x: 130, y: 60 },
+            // East Malaysia (Borneo) Sites
+            { id: 4, name: "Kota Kinabalu Hub (Sabah)", status: "Operational", latency: 45, signal: -70, drops: 0.3, throughput: 95, x: 380, y: 80 },
+            { id: 5, name: "Kuching Metro (Sarawak)", status: "Warning", latency: 110, signal: -90, drops: 2.1, throughput: 40, x: 320, y: 250 },
+        ];
+
+
+        // --- DATA GENERATION AND RENDERING FUNCTIONS ---
+
+        /**
+         * Generates timeseries data simulating the last 5 hours of network activity + 2 hours of prediction.
+         */
+        function generateTimeseriesData() {
+            const now = new Date();
+            const labels = [];
+            const data = {
+                avg_latency: [],
+                signal_strength_dbm: [],
+                call_drops: [],
+                data_throughput_mbps: []
+            };
+
+            // 1. Generate Labels (5 hours ago to Now + Next 2 hours)
+            for (let i = HISTORY_HOURS - 1; i >= 0; i--) {
+                const time = new Date(now.getTime() - (i * 60 * 60 * 1000));
+                labels.push(time.toLocaleTimeString('en-US', { hour: 'numeric', hour12: true }));
+            }
+            labels.push('Now'); // Add "Now" label for the transition point
+
+            for (let i = 1; i <= PREDICTION_HOURS; i++) {
+                labels.push(`+${i} hr`);
+            }
+
+            // Historical data points
+            const baseLatency = [40, 50, 65, 75, 90]; 
+            const baseSignal = [-70, -75, -80, -85, -92];
+            const baseDrops = [0.2, 0.5, 1.0, 1.5, 2.5];
+            const baseThroughput = [100, 95, 80, 65, 50];
+
+            // Generate Historical Data (5 points)
+            for (let i = 0; i < HISTORY_HOURS; i++) {
+                const noise = Math.random() * 5 - 2.5;
+                data.avg_latency.push(Math.round(baseLatency[i] + noise));
+                data.signal_strength_dbm.push(Math.round(baseSignal[i] + noise));
+                data.call_drops.push(parseFloat((baseDrops[i] + (noise * 0.1)).toFixed(1)));
+                data.data_throughput_mbps.push(Math.round(baseThroughput[i] + noise * 5));
+            }
+
+            // Generate Prediction Data (2 points)
+            let currentLatency = data.avg_latency[data.avg_latency.length - 1];
+            let currentSignal = data.signal_strength_dbm[data.signal_strength_dbm.length - 1];
+            let currentDrops = data.call_drops[data.call_drops.length - 1];
+            let currentThroughput = data.data_throughput_mbps[data.data_throughput_mbps.length - 1];
+
+            for (let i = 0; i < PREDICTION_HOURS; i++) {
+                const noise = Math.random() * 2 - 1; 
+                
+                // Prediction logic (Latency and Drops continue negative trend)
+                currentLatency = Math.round(currentLatency + 5 + (noise * 1));
+                currentDrops = parseFloat((currentDrops + 0.5 + (noise * 0.05)).toFixed(1));
+
+                // Signal and Throughput continue negative trend.
+                currentSignal = Math.round(currentSignal - 4 - (noise * 0.5));
+                currentThroughput = Math.round(currentThroughput - 15 - (noise * 2)); 
+
+                data.avg_latency.push(currentLatency);
+                data.signal_strength_dbm.push(currentSignal);
+                data.call_drops.push(currentDrops);
+                data.data_throughput_mbps.push(currentThroughput);
+            }
+
+            return { labels, data, historyCount: HISTORY_HOURS + 1 };
+        }
+
+        /**
+         * Calculates and renders the overall Network KPIs.
+         */
+        function renderKPIs() {
+            const container = document.getElementById('kpi-container');
+            const numSites = criticalSites.length;
+
+            const totalLatency = criticalSites.reduce((sum, s) => sum + s.latency, 0);
+            const totalSignal = criticalSites.reduce((sum, s) => sum + s.signal, 0);
+            const totalDrops = criticalSites.reduce((sum, s) => sum + s.drops, 0);
+            const totalThroughput = criticalSites.reduce((sum, s) => sum + s.throughput, 0);
+
+            const avgLatency = (totalLatency / numSites).toFixed(0);
+            const avgSignal = (totalSignal / numSites).toFixed(0);
+            const avgDrops = (totalDrops / numSites).toFixed(1);
+            const totalTput = totalThroughput.toFixed(0);
+
+            const kpis = [
+                { title: "Avg Latency", value: `${avgLatency} ms`, color: 'text-red-400', icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />' },
+                { title: "Avg Signal Str.", value: `${avgSignal} dBm`, color: 'text-blue-400', icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 8v.01M12 8v.01M8 8v.01m-4 7v2a3 3 0 003 3h10a3 3 0 003-3v-2m-4-1h-4m-4 0v4m4-4v4" />' },
+                { title: "Avg Call Drops", value: `${avgDrops} %`, color: 'text-yellow-400', icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.308 17c-.77 1.333.192 3 1.732 3z" />' },
+                { title: "Total Throughput", value: `${totalTput} Mbps`, color: 'text-green-400', icon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />' },
+            ];
+
+            container.innerHTML = kpis.map(kpi => `
+                <div class="bg-gray-800 p-4 rounded-xl shadow-lg border border-gray-700 flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-gray-400">${kpi.title}</p>
+                        <p class="text-3xl font-bold ${kpi.color}">${kpi.value}</p>
+                    </div>
+                    <svg class="w-8 h-8 ${kpi.color} opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">${kpi.icon}</svg>
+                </div>
+            `).join('');
+        }
+        
+        /**
+         * Renders the critical site map using SVG pins over a stylized Malaysia map.
+         */
+        function renderSiteMap() {
+            const svg = document.getElementById('site-map-svg');
+            const popover = document.getElementById('site-popover');
+
+            // Function to get color class for SVG fill
+            const getColor = (status) => {
+                if (status === 'Operational') return '#10b981'; // Tailwind green-500
+                if (status === 'Warning') return '#f59e0b'; // Tailwind yellow-500
+                if (status === 'Critical') return '#ef4444'; // Tailwind red-500
+                return '#9ca3af'; // Default gray
+            };
+
+            criticalSites.forEach(site => {
+                const color = getColor(site.status);
+
+                // Create the circle marker
+                const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+                circle.setAttribute('cx', site.x);
+                circle.setAttribute('cy', site.y);
+                circle.setAttribute('r', 5); // Radius, slightly larger for visibility
+                circle.setAttribute('fill', color);
+                circle.setAttribute('stroke', '#0f172a'); // Black stroke for contrast
+                circle.setAttribute('stroke-width', 2);
+                circle.classList.add('site-pin');
+                
+                // --- FIX: Use mouseenter and stable position calculation ---
+                
+                circle.addEventListener('mouseenter', (event) => {
+                    // 1. Update popover content
+                    document.getElementById('popover-name').textContent = site.name;
+                    document.getElementById('popover-status').textContent = `Status: ${site.status}`;
+                    
+                    // Set status color class
+                    document.getElementById('popover-status').className = `text-xs font-semibold mb-1 ${site.status === 'Operational' ? 'text-green-400' : site.status === 'Warning' ? 'text-yellow-400' : 'text-red-400'}`;
+                    
+                    document.getElementById('popover-latency').textContent = site.latency;
+                    document.getElementById('popover-signal').textContent = site.signal;
+                    document.getElementById('popover-drops').textContent = site.drops;
+                    document.getElementById('popover-throughput').textContent = site.throughput;
+
+                    // 2. Calculate STABLE popover position using the site's SVG coordinates
+                    const svgRect = svg.getBoundingClientRect();
+                    
+                    // The popover is positioned absolutely relative to its parent container (which has position: relative)
+                    // The site.x and site.y are SVG coordinates (0-500, 0-350)
+                    const scaleX = svgRect.width / 500; 
+                    const scaleY = svgRect.height / 350; 
+
+                    // Convert SVG coordinates to pixel coordinates relative to the SVG container
+                    let pxX = site.x * scaleX;
+                    let pxY = site.y * scaleY;
+                    
+                    // Show the popover immediately to measure its dimensions
+                    popover.classList.remove('hidden');
+                    const popoverRect = popover.getBoundingClientRect();
+
+                    // Set popover position (Offset 15px to the right and 15px up/down)
+                    let left = pxX + 15;
+                    let top = pxY - popoverRect.height - 15; 
+                    
+                    // Boundary check for right edge
+                    if (left + popoverRect.width > svgRect.width) {
+                        left = pxX - popoverRect.width - 15; // Flip to the left
+                    }
+                    
+                    // Boundary check for top edge
+                    if (top < 0) {
+                        top = pxY + 15; // Flip to the bottom
+                    }
+
+                    popover.style.left = `${left}px`;
+                    popover.style.top = `${top}px`;
+                });
+
+                // Hide the popover when the mouse leaves the circle
+                circle.addEventListener('mouseout', () => {
+                    popover.classList.add('hidden');
+                });
+
+                svg.appendChild(circle);
+            });
+        }
+
+        /**
+         * Renders the timeseries chart using Chart.js.
+         */
+        function renderTimeseriesChart(timeseriesData) {
+            const ctx = document.getElementById('timeseriesChart').getContext('2d');
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            const { labels, data, historyCount } = timeseriesData;
+
+            // Define the segment styling for the prediction part (starting from the 'Now' point)
+            const predictionSegment = {
+                borderDash: (ctx) => (ctx.p1DataIndex >= historyCount - 1) ? [5, 5] : [],
+                backgroundColor: (ctx) => (ctx.p1DataIndex >= historyCount - 1) ? 'rgba(255, 255, 255, 0.05)' : 'transparent',
+            };
+
+            const pointStyleLogic = (ctx) => ctx.dataIndex >= historyCount - 1 ? 'rectRot' : 'circle';
+            const pointRadiusLogic = (ctx) => ctx.dataIndex >= historyCount - 1 ? 5 : 3;
+
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Avg Latency (ms)',
+                            data: data.avg_latency,
+                            borderColor: 'rgb(255, 99, 132)',
+                            backgroundColor: 'rgba(255, 99, 132, 0.1)',
+                            yAxisID: 'yLatency',
+                            tension: 0.3,
+                            fill: false,
+                            segment: predictionSegment,
+                            pointRadius: pointRadiusLogic,
+                            pointStyle: pointStyleLogic,
+                        },
+                        {
+                            label: 'Signal Strength (dBm)',
+                            data: data.signal_strength_dbm,
+                            borderColor: 'rgb(54, 162, 235)',
+                            backgroundColor: 'rgba(54, 162, 235, 0.1)',
+                            yAxisID: 'ySignal',
+                            tension: 0.3,
+                            fill: false,
+                            segment: predictionSegment,
+                            pointRadius: pointRadiusLogic,
+                            pointStyle: pointStyleLogic,
+                        },
+                        {
+                            label: 'Call Drops (%)',
+                            data: data.call_drops,
+                            borderColor: 'rgb(255, 206, 86)',
+                            backgroundColor: 'rgba(255, 206, 86, 0.1)',
+                            yAxisID: 'yDrops',
+                            tension: 0.3,
+                            fill: false,
+                            segment: predictionSegment,
+                            pointRadius: pointRadiusLogic,
+                            pointStyle: pointStyleLogic,
+                        },
+                         {
+                            label: 'Data Throughput (Mbps)',
+                            data: data.data_throughput_mbps,
+                            borderColor: 'rgb(75, 192, 192)',
+                            backgroundColor: 'rgba(75, 192, 192, 0.1)',
+                            yAxisID: 'yThroughput',
+                            tension: 0.3,
+                            fill: false,
+                            segment: predictionSegment,
+                            pointRadius: pointRadiusLogic,
+                            pointStyle: pointStyleLogic,
+                        },
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: { color: '#d1d5db' }
+                        },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                title: (items) => {
+                                    const index = items[0].dataIndex;
+                                    return (index >= historyCount - 1) ? `[FORECAST] ${labels[index]}` : labels[index];
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                            ticks: { color: '#9ca3af' },
+                        },
+                        yLatency: {
+                            type: 'linear', position: 'left',
+                            title: { display: true, text: 'Latency (ms)', color: 'rgb(255, 99, 132)' },
+                            grid: { color: 'rgba(255, 255, 255, 0.1)' },
+                            ticks: { color: 'rgb(255, 99, 132)' },
+                            min: 0,
+                            max: 150
+                        },
+                        ySignal: {
+                            type: 'linear', position: 'right',
+                            title: { display: true, text: 'Signal (dBm)', color: 'rgb(54, 162, 235)' },
+                            grid: { drawOnChartArea: false },
+                            ticks: { color: 'rgb(54, 162, 235)' },
+                        },
+                        yDrops: {
+                            type: 'linear', position: 'left',
+                            title: { display: true, text: 'Drops (%)', color: 'rgb(255, 206, 86)' },
+                            grid: { drawOnChartArea: false },
+                            ticks: { color: 'rgb(255, 206, 86)' },
+                            display: false,
+                            min: 0,
+                        },
+                        yThroughput: {
+                            type: 'linear', position: 'right',
+                            title: { display: true, text: 'Throughput (Mbps)', color: 'rgb(75, 192, 192)' },
+                            grid: { drawOnChartArea: false },
+                            ticks: { color: 'rgb(75, 192, 192)' },
+                            display: false,
+                            min: 0,
+                        },
+                    }
+                }
+            });
+        }
+
+
+        /**
+         * Generates and renders actionable recommendations based on site status AND prediction.
+         */
+        function renderRecommendations(timeseriesData) {
+            const container = document.getElementById('recommendations-list');
+            const alertContainer = document.getElementById('predictive-alert-container');
+
+            const { data } = timeseriesData;
+            
+            // --- 1. PREDICTIVE ALERT LOGIC ---
+            
+            // Predicted Peak Metrics (at +2hr mark, which is the last point in the data array)
+            const finalLatency = data.avg_latency[data.avg_latency.length - 1]; 
+            const finalDrops = data.call_drops[data.call_drops.length - 1]; 
+            const finalThroughput = data.data_throughput_mbps[data.data_throughput_mbps.length - 1]; 
+
+            // Alert 1: Latency/Drops (High Priority - Service Failure)
+            
+            // Note: Use a mock vulnerable site for the general alert, 
+            // as the graph data is an aggregate, but the alert must target a specific site.
+            const vulnerableSite1 = criticalSites.find(s => s.status === 'Critical'); // Johor Bahru Link
+            let alert1HTML = '';
+            
+            if (vulnerableSite1) {
+                alert1HTML = `
+                    <div class="mb-4 pb-4 border-b border-red-800">
+                        <p class="text-lg font-bold text-red-400">ALERT 1: Imminent Service Outage (Latency & Drops)</p>
+                        <ul class="space-y-1 text-sm text-red-200 mt-2">
+                            <li><span class="font-bold text-white">Target Site:</span> **${vulnerableSite1.name}** (Currently Critical)</li>
+                            <li><span class="font-bold text-white">Problem Timeframe:</span> High probability of failure within the next **2 hours**.</li>
+                            <li><span class="font-bold text-white">Predicted Peak Risk:</span> Latency $\\approx$ **${finalLatency}ms**, Call Drops $\\approx$ **${finalDrops}%**.</li>
+                            <li>
+                                <span class="font-bold text-white">Immediate Action:</span> 
+                                Dispatch a field team to the **${vulnerableSite1.name}** site immediately to check hardware and run an **emergency link failover**.
+                            </li>
+                        </ul>
+                    </div>
+                `;
+            }
+
+            // Alert 2: Low Throughput (Medium Priority - Degradation)
+            let alert2HTML = '';
+            if (finalThroughput < 25) { // Threshold for low throughput alert
+                // Targeting the Warning site, Kuching Metro, as the predicted bottleneck location
+                const vulnerableSite2 = criticalSites.find(s => s.name === 'Kuching Metro (Sarawak)'); 
+                
+                alert2HTML = `
+                    <div class="pt-2">
+                        <p class="text-lg font-bold text-yellow-400">ALERT 2: Critical Capacity Bottleneck (Throughput)</p>
+                        <ul class="space-y-1 text-sm text-red-200 mt-2">
+                            <li><span class="font-bold text-white">Target Site:</span> **${vulnerableSite2.name}** (Currently Warning)</li>
+                            <li><span class="font-bold text-white">Problem Timeframe:</span> Degradation to critical capacity within **+2 hours**.</li>
+                            <li><span class="font-bold text-white">Predicted Metric:</span> Avg Throughput $\\approx$ **${finalThroughput} Mbps**.</li>
+                            <li>
+                                <span class="font-bold text-white">Action Plan:</span> 
+                                Increase allocated bandwidth resources to **Kuching Metro** or offload traffic via an alternate satellite link to restore throughput above 40 Mbps.
+                            </li>
+                        </ul>
+                    </div>
+                `;
+            }
+
+            const alertCount = (alert1HTML ? 1 : 0) + (alert2HTML ? 1 : 0);
+
+            alertContainer.innerHTML = `
+                <div class="flex items-center mb-3">
+                    <svg class="w-8 h-8 mr-3 text-red-400" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm-7-9a1 1 0 112 0 1 1 0 01-2 0zm10-1a1 1 0 100 2 1 1 0 000-2zm-5 4a1 1 0 11-2 0 1 1 0 012 0z" clip-rule="evenodd"></path></svg>
+                    <h3 class="text-xl font-bold text-red-400 uppercase tracking-wider">Predictive System Alerts (${alertCount}) for next 2 hours</h3>
+                </div>
+                ${alert1HTML}
+                ${alert2HTML || '<p class="text-sm text-gray-400">No secondary predictive alerts at this time.</p>'}
+            `;
+
+            // --- 2. GENERAL RECOMMENDATIONS LOGIC ---
+
+            const criticalCount = criticalSites.filter(s => s.status === 'Critical').length;
+            const warningCount = criticalSites.filter(s => s.status === 'Warning').length;
+            const totalThroughput = criticalSites.reduce((sum, s) => sum + s.throughput, 0);
+
+            const recommendations = [];
+
+            // General Recommendation 1: Overall Status Review
+            if (criticalCount > 0) {
+                 recommendations.push(`**Immediate Follow-up:** Ensure the dispatch team for **${vulnerableSite1.name}** confirms status change within 30 minutes of deployment.`);
+            } else if (warningCount > 0) {
+                 recommendations.push(`**Proactive Maintenance:** Review configurations for the ${warningCount} site(s) currently in **Warning** status (Penang, Kuching) to prevent degradation.`);
+            } else {
+                 recommendations.push(`**High Priority:** Optimize resource allocation based on historical usage; all sites are currently operational but margins are thin.`);
+            }
+
+            // General Recommendation 2: Throughput/Capacity planning
+            if (finalThroughput < 40) {
+                recommendations.push(`**Long-Term Capacity:** Plan for a full capacity upgrade project (Q4) given the overall low aggregate throughput and predicted congestion.`);
+            } else {
+                 recommendations.push(`**Bandwidth Review:** Perform an analysis of peak-hour data usage to identify future capacity requirements for Q4.`);
+            }
+
+            // General Recommendation 3: Signal Quality
+            const poorSignalSites = criticalSites.filter(s => s.signal < -90);
+            if (poorSignalSites.length > 0) {
+                recommendations.push(`**RF Optimization:** Schedule an antenna alignment audit for sites with signal strength below -90dBm (e.g., ${poorSignalSites.map(s => s.name).join(', ')}).`);
+            } else {
+                 recommendations.push(`**Monitor Interference:** Continue monitoring spectrum usage to preemptively detect new sources of interference across the network.`);
+            }
+
+            // General Recommendation 4: System Health
+            recommendations.push(`**System Health Check:** Run a full diagnostics scan on the core routing infrastructure to ensure all control planes are stable.`);
+
+
+            container.innerHTML = recommendations.map(rec => `
+                <li class="pl-1 text-base">
+                    <span class="font-semibold text-teal-300">Action:</span> ${rec.replace(/\*\*(.*?)\*\*/g, '<span class="text-red-400 font-bold">$1</span>')}
+                </li>
+            `).join('');
+        }
+
+        // --- INITIALIZATION ---
+
+        function initializeDashboard() {
+            // 1. Render KPIs (Top Row)
+            renderKPIs(); 
+
+            // 2. Generate Data
+            const timeseriesData = generateTimeseriesData();
+
+            // 3. Render Chart (Full width, top)
+            renderTimeseriesChart(timeseriesData);
+
+            // 4. Render Site Map (Full width, below chart)
+            renderSiteMap();
+
+            // 5. Render Recommendations (Full width, below map)
+            renderRecommendations(timeseriesData);
+        }
+
+        // Initialize the dashboard on window load
+        window.onload = initializeDashboard;
+    </script>
+</body>
+</html>
